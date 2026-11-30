@@ -72,6 +72,20 @@ data "aws_iam_policy_document" "terraform_ci_write_identity" {
   }
 
   statement {
+    sid       = "PruneTerraformStateAccessPolicyVersions"
+    effect    = "Allow"
+    actions   = ["iam:DeletePolicyVersion"]
+    resources = [var.resource_arns.terraform_state_access_policy]
+  }
+
+  statement {
+    sid       = "UpdateTerraformStateAccessPolicyVersion"
+    effect    = "Allow"
+    actions   = ["iam:CreatePolicyVersion"]
+    resources = [var.resource_arns.terraform_state_access_policy]
+  }
+
+  statement {
     sid       = "PassStockspoonRolesToTerraformManagedServices"
     effect    = "Allow"
     actions   = ["iam:PassRole"]

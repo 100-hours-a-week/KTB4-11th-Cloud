@@ -16,6 +16,7 @@ variable "resource_arns" {
     ses                              = list(string)
     iam_resources                    = list(string)
     terraform_read_policy            = string
+    terraform_state_access_policy    = string
     iam_accounts                     = list(string)
     pass_roles                       = list(string)
     hosted_zone                      = string
