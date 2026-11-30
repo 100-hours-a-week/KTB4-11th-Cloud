@@ -52,7 +52,10 @@ data "terraform_remote_state" "ecs" {
 }
 
 data "aws_ebs_volume" "primary_root" {
-  id = data.terraform_remote_state.app.outputs.db_migration_host.root_volume_id
+  filter {
+    name   = "volume-id"
+    values = [data.terraform_remote_state.app.outputs.db_migration_host.root_volume_id]
+  }
 }
 
 locals {

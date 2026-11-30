@@ -14,6 +14,7 @@ on:
       - "ecr/**"
       - "ecs/**"
       - "fis/market-http/terraform/**"
+      - "fis/database/terraform/**"
       - "monitoring/**"
       - "ai-server/infra/**"
       - "ai-server/dev-infra/**"
