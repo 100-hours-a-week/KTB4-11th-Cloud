@@ -32,6 +32,7 @@ variables {
     efs_file_systems                 = ["arn:aws:elasticfilesystem:ap-northeast-2:250832562715:file-system/*"]
     efs_access_points                = ["arn:aws:elasticfilesystem:ap-northeast-2:250832562715:access-point/*"]
     efs_repman_state_name            = "test-repman-state"
+    db_fis_preflight_document        = "arn:aws:ssm:ap-northeast-2:250832562715:document/stockspoon-db-fis01-preflight"
   }
   fis_resource_arns = {
     roles = [
@@ -55,7 +56,7 @@ run "template_deployment_permissions" {
   }
   assert {
     condition = alltrue([
-      for statement in jsondecode(output.documents.compute).Statement :
+      for statement in jsondecode(output.documents.fis).Statement :
       statement.Sid != "PassExperimentRolesToFis" ? true : (
         toset(statement.Resource) == toset(var.fis_resource_arns.roles) &&
         statement.Condition.StringEquals["iam:PassedToService"] == "fis.amazonaws.com"
@@ -71,13 +72,28 @@ run "template_deployment_permissions" {
   }
   assert {
     condition = toset(flatten([
-      for statement in jsondecode(output.documents.compute).Statement :
+      for statement in jsondecode(output.documents.fis).Statement :
       statement.Sid == "ManageFisTemplatesOnly" ? tolist(statement.Action) : []
       ])) == toset([
       "fis:CreateExperimentTemplate", "fis:UpdateExperimentTemplate",
       "fis:DeleteExperimentTemplate", "fis:TagResource", "fis:UntagResource",
     ])
     error_message = "Template management actions must be present."
+  }
+  assert {
+    condition = anytrue([
+      for statement in jsondecode(output.documents.fis).Statement :
+      statement.Sid == "ManageDbFisPreflightDocumentInSeoul" ? (
+        toset(statement.Action) == toset([
+          "ssm:CreateDocument", "ssm:DeleteDocument", "ssm:DescribeDocument",
+          "ssm:GetDocument", "ssm:ListDocumentVersions", "ssm:UpdateDocument",
+          "ssm:UpdateDocumentDefaultVersion",
+        ]) &&
+        statement.Resource == var.resource_arns.db_fis_preflight_document &&
+        statement.Condition.StringEquals["aws:RequestedRegion"] == "ap-northeast-2"
+      ) : false
+    ])
+    error_message = "The DB FIS preflight document policy must be limited to the named document and Seoul region."
   }
 }
 
@@ -87,7 +103,7 @@ run "existing_callers_without_fis_scopes" {
     fis_resource_arns = null
   }
   assert {
-    condition     = !strcontains(output.documents.compute, "fis:")
-    error_message = "Existing module callers must not acquire FIS permissions by default."
+    condition     = !contains(keys(output.documents), "fis")
+    error_message = "Existing module callers must not acquire FIS or preflight permissions by default."
   }
 }
