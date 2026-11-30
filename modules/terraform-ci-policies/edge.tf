@@ -91,6 +91,7 @@ data "aws_iam_policy_document" "terraform_ci_write_edge" {
       sid    = "ManageDbFisPreflightDocumentInSeoul"
       effect = "Allow"
       actions = [
+        "ssm:AddTagsToResource",
         "ssm:CreateDocument",
         "ssm:DeleteDocument",
         "ssm:DescribeDocument",
