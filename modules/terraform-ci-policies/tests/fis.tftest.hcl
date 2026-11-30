@@ -32,6 +32,7 @@ variables {
     efs_file_systems                 = ["arn:aws:elasticfilesystem:ap-northeast-2:250832562715:file-system/*"]
     efs_access_points                = ["arn:aws:elasticfilesystem:ap-northeast-2:250832562715:access-point/*"]
     efs_repman_state_name            = "test-repman-state"
+    db_fis_preflight_document        = "arn:aws:ssm:ap-northeast-2:250832562715:document/stockspoon-db-fis01-preflight"
   }
   fis_resource_arns = {
     roles = [

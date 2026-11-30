@@ -23,6 +23,7 @@ variable "resource_arns" {
     efs_file_systems                 = list(string)
     efs_access_points                = list(string)
     efs_repman_state_name            = string
+    db_fis_preflight_document        = string
   })
 }
 

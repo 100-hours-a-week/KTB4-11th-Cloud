@@ -3,7 +3,11 @@
 
 locals {
   github_actions_terraform_fis_role_arns = [
-    for name in ["stockspoon-market-http-fis01", "stockspoon-market-http-fis-redis"] :
+    for name in [
+      "stockspoon-market-http-fis01",
+      "stockspoon-market-http-fis-redis",
+      "stockspoon-db-fis01",
+    ] :
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:role/${name}"
   ]
 
@@ -572,6 +576,7 @@ module "terraform_ci_policies" {
     efs_file_systems                 = ["arn:${data.aws_partition.github_actions_terraform.partition}:elasticfilesystem:ap-northeast-2:${data.aws_caller_identity.github_actions_terraform.account_id}:file-system/*"]
     efs_access_points                = ["arn:${data.aws_partition.github_actions_terraform.partition}:elasticfilesystem:ap-northeast-2:${data.aws_caller_identity.github_actions_terraform.account_id}:access-point/*"]
     efs_repman_state_name            = "stockspoon-v2-prod-repman-state"
+    db_fis_preflight_document        = "arn:${data.aws_partition.github_actions_terraform.partition}:ssm:ap-northeast-2:${data.aws_caller_identity.github_actions_terraform.account_id}:document/stockspoon-db-fis01-preflight"
   }
 }
 

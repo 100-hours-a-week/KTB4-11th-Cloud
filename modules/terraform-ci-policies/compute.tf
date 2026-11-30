@@ -28,6 +28,27 @@ data "aws_iam_policy_document" "terraform_ci_write_compute" {
   }
 
   statement {
+    sid    = "ManageDbFisPreflightDocumentInSeoul"
+    effect = "Allow"
+    actions = [
+      "ssm:CreateDocument",
+      "ssm:DeleteDocument",
+      "ssm:DescribeDocument",
+      "ssm:GetDocument",
+      "ssm:ListDocumentVersions",
+      "ssm:UpdateDocument",
+      "ssm:UpdateDocumentDefaultVersion",
+    ]
+    resources = [var.resource_arns.db_fis_preflight_document]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = ["ap-northeast-2"]
+    }
+  }
+
+  statement {
     sid    = "ManageEc2AndElastiCacheInSeoul"
     effect = "Allow"
     actions = [
