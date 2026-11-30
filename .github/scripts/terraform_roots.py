@@ -18,6 +18,7 @@ ROOT_DEPENDENCIES = {
     "test-infra": set(),
     "test-infra/sse-k6": {"test-infra", "shared-infra", "ecs"},
     "fis/market-http/terraform": {"ecs"},
+    "fis/database/terraform": {"app-server", "ecs"},
     # The app-server root owns Terraform CI permissions required to create this bucket.
     "storage": {"app-server"},
     "ecr": set(),

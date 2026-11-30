@@ -11,6 +11,7 @@
 - 이미 배포된 상위 root는 기존 S3 state를 사용하며 매번 재적용하지 않는다.
 - `messaging`·`redis` 공통 코드 변경은 dev와 prod를 함께 선택한다.
 - `environments/dev/`·`environments/prod/` 변경은 해당 환경에서 시작한다.
+- DB FIS root는 `app-server`와 `ecs` state를 읽으므로 두 root 뒤에 적용한다.
 - 배포 helper·Terraform workflow 변경은 전체 root를 검사한다.
 - 순환 의존성, 알 수 없는 root·환경은 AWS 명령 전에 실패한다.
 
