@@ -130,6 +130,25 @@ resource "aws_iam_role_policy" "db_migration_switchover_runner_monitoring_creden
   })
 }
 
+resource "aws_iam_role_policy" "db_migration_fis_preflight_credentials" {
+  count = var.db_migration_enabled ? 1 : 0
+
+  name = "stockspoon-v1-app-db-migration-runner-fis-preflight"
+  role = aws_iam_role.db_migration_switchover_runner[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["ssm:GetParameter"]
+      Resource = [
+        "arn:${data.aws_partition.monitoring.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/stockspoon/v2/prod/repman/API_PASSWORD",
+        "arn:${data.aws_partition.monitoring.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/stockspoon/v2/prod/backend/MYSQL_USER",
+        "arn:${data.aws_partition.monitoring.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/stockspoon/v2/prod/backend/MYSQL_PASSWORD",
+      ]
+    }]
+  })
+}
+
 resource "aws_iam_instance_profile" "db_migration_switchover_runner" {
   count = var.db_migration_enabled ? 1 : 0
 
@@ -260,6 +279,7 @@ resource "aws_instance" "db_migration" {
     aws_iam_role_policy_attachment.db_migration_switchover_runner_ssm,
     aws_iam_role_policy.db_migration_switchover_runner,
     aws_iam_role_policy.db_migration_switchover_runner_monitoring_credentials,
+    aws_iam_role_policy.db_migration_fis_preflight_credentials,
     aws_vpc_security_group_egress_rule.db_migration_outbound,
   ]
 

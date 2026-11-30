@@ -93,6 +93,35 @@ resource "aws_vpc_security_group_ingress_rule" "proxysql_from_backend" {
   description                  = "Allow V2 backend tasks to connect to ProxySQL"
 }
 
+# DB FIS preflight queries the live writer through the same ProxySQL endpoint
+# used by the Backend. This is a read-only SQL check from the Primary SG.
+resource "aws_vpc_security_group_ingress_rule" "proxysql_from_db_primary_preflight" {
+  security_group_id            = aws_security_group.proxysql_task.id
+  referenced_security_group_id = data.terraform_remote_state.app.outputs.db_migration_host.security_group_id
+  from_port                    = var.proxysql_port
+  to_port                      = var.proxysql_port
+  ip_protocol                  = "tcp"
+  description                  = "Allow the DB FIS preflight to verify the current ProxySQL writer route"
+}
+
+resource "aws_vpc_security_group_egress_rule" "db_primary_to_proxysql_preflight" {
+  security_group_id            = data.terraform_remote_state.app.outputs.db_migration_host.security_group_id
+  referenced_security_group_id = aws_security_group.proxysql_task.id
+  from_port                    = var.proxysql_port
+  to_port                      = var.proxysql_port
+  ip_protocol                  = "tcp"
+  description                  = "Allow the DB Primary to run the FIS writer-route preflight through ProxySQL"
+}
+
+resource "aws_vpc_security_group_egress_rule" "db_primary_to_repman_api" {
+  security_group_id            = data.terraform_remote_state.app.outputs.db_migration_host.security_group_id
+  referenced_security_group_id = aws_security_group.repman_task.id
+  from_port                    = 10005
+  to_port                      = 10005
+  ip_protocol                  = "tcp"
+  description                  = "Allow the DB Primary to verify Repman status and current master before FIS"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "proxysql_metrics_from_central_telemetry" {
   count = var.proxysql_fargate_enabled && var.plg_tempo_enabled ? 1 : 0
 
