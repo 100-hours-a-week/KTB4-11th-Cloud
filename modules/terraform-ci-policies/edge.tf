@@ -95,8 +95,9 @@ data "aws_iam_policy_document" "terraform_ci_write_edge" {
         "ssm:CreateDocument",
         "ssm:DeleteDocument",
         "ssm:DescribeDocument",
+        "ssm:DescribeDocumentPermission",
         "ssm:GetDocument",
-        "ssm:ListDocumentVersions",
+        "ssm:RemoveTagsFromResource",
         "ssm:UpdateDocument",
         "ssm:UpdateDocumentDefaultVersion",
       ]
