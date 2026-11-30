@@ -38,6 +38,7 @@ variables {
     roles = [
       "arn:aws:iam::250832562715:role/stockspoon-market-http-fis01",
       "arn:aws:iam::250832562715:role/stockspoon-market-http-fis-redis",
+      "arn:aws:iam::250832562715:role/stockspoon-db-fis01",
     ]
     templates = "arn:aws:fis:ap-northeast-2:250832562715:experiment-template/*"
     actions   = "arn:aws:fis:ap-northeast-2:*:action/*"
@@ -56,7 +57,7 @@ run "template_deployment_permissions" {
   }
   assert {
     condition = alltrue([
-      for statement in jsondecode(output.documents.fis).Statement :
+      for statement in jsondecode(output.documents.compute).Statement :
       statement.Sid != "PassExperimentRolesToFis" ? true : (
         toset(statement.Resource) == toset(var.fis_resource_arns.roles) &&
         statement.Condition.StringEquals["iam:PassedToService"] == "fis.amazonaws.com"
@@ -72,7 +73,7 @@ run "template_deployment_permissions" {
   }
   assert {
     condition = toset(flatten([
-      for statement in jsondecode(output.documents.fis).Statement :
+      for statement in jsondecode(output.documents.compute).Statement :
       statement.Sid == "ManageFisTemplatesOnly" ? tolist(statement.Action) : []
       ])) == toset([
       "fis:CreateExperimentTemplate", "fis:UpdateExperimentTemplate",
@@ -82,7 +83,7 @@ run "template_deployment_permissions" {
   }
   assert {
     condition = anytrue([
-      for statement in jsondecode(output.documents.fis).Statement :
+      for statement in jsondecode(output.documents.edge).Statement :
       statement.Sid == "ManageDbFisPreflightDocumentInSeoul" ? (
         toset(statement.Action) == toset([
           "ssm:CreateDocument", "ssm:DeleteDocument", "ssm:DescribeDocument",
@@ -103,7 +104,7 @@ run "existing_callers_without_fis_scopes" {
     fis_resource_arns = null
   }
   assert {
-    condition     = !contains(keys(output.documents), "fis")
+    condition     = !strcontains(output.documents.compute, "fis:") && !strcontains(output.documents.edge, "ssm:")
     error_message = "Existing module callers must not acquire FIS or preflight permissions by default."
   }
 }
