@@ -37,6 +37,9 @@ VAR_FILES = {
 
 MESSAGING_ROOTS = {"messaging", "messaging@prod"}
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DB_FIS_ROOT = "fis/database/terraform"
+DB_FIS_STATE_KEY = "fis/database/terraform.tfstate"
+TERRAFORM_CI_POLICY_PATH = "app-server/terraform_github_actions_policies.tf"
 
 
 def run(root: str, *args: str, capture: bool = False) -> subprocess.CompletedProcess[str]:
@@ -72,10 +75,47 @@ def build_local_artifacts(root: str) -> None:
 
 
 def initialize(root: str) -> None:
-    args = ["init", "-input=false", "-lockfile=readonly", "-reconfigure"]
+    args = ["init", "-input=false", "-lockfile=readonly"]
+    if uses_bootstrap_backend(root):
+        # The plan role's live IAM policy cannot read a newly introduced state
+        # key until the app-server policy change is applied after merge. For
+        # this one-time PR bootstrap, plan the empty DB FIS root locally while
+        # still reading its existing app-server and ECS remote-state inputs.
+        print(
+            f"[{root}] new state permission is being bootstrapped; initializing without the root backend.",
+            flush=True,
+        )
+        args.append("-backend=false")
+    else:
+        args.append("-reconfigure")
     if root in BACKEND_CONFIGS:
         args.append(f"-backend-config={BACKEND_CONFIGS[root]}")
     run(root, *args, capture=True)
+
+
+def uses_bootstrap_backend(root: str) -> bool:
+    """Use a local empty state only while this PR first grants DB FIS state access."""
+    if root != DB_FIS_ROOT:
+        return False
+
+    base_sha = os.environ.get("TERRAFORM_PLAN_BASE_SHA")
+    if not base_sha:
+        return False
+
+    base_policy = subprocess.run(
+        ["git", "show", f"{base_sha}:{TERRAFORM_CI_POLICY_PATH}"],
+        cwd=REPOSITORY_ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if base_policy.returncode != 0:
+        return False
+
+    base_has_state_permission = f'"{DB_FIS_STATE_KEY}"' in base_policy.stdout
+    current_policy = (REPOSITORY_ROOT / TERRAFORM_CI_POLICY_PATH).read_text(encoding="utf-8")
+    current_has_state_permission = f'"{DB_FIS_STATE_KEY}"' in current_policy
+    return not base_has_state_permission and current_has_state_permission
 
 
 def prepare(root: str) -> None:
