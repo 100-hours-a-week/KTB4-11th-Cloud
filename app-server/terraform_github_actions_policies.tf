@@ -74,6 +74,10 @@ locals {
     },
     {
       bucket = "stockspoon-terraform-state-v2"
+      key    = "fis/database/terraform.tfstate"
+    },
+    {
+      bucket = "stockspoon-terraform-state-v2"
       key    = "monitoring/terraform.tfstate"
     },
   ]
