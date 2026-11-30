@@ -129,7 +129,7 @@ locals {
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:instance-profile/stockspoon-v2-prod-*",
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore",
     ], [
-    for category in ["compute", "application", "observability", "identity", "api_waf", "edge", "fis"] :
+    for category in ["compute", "application", "observability", "identity", "api_waf", "edge"] :
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-write-${category}"
   ])
 
@@ -582,14 +582,10 @@ module "terraform_ci_policies" {
 
 locals {
   terraform_ci_write_documents = module.terraform_ci_policies.documents
-  terraform_ci_write_managed_documents = {
-    for name, document in local.terraform_ci_write_documents : name => document if name != "fis"
-  }
-  terraform_ci_fis_write_document = try(local.terraform_ci_write_documents.fis, null)
 }
 
 resource "aws_iam_policy" "terraform_ci_write" {
-  for_each = local.terraform_ci_write_managed_documents
+  for_each = local.terraform_ci_write_documents
 
   name        = "stockspoon-v1-github-actions-terraform-write-${each.key}"
   description = "Terraform CI resource writes: ${each.key}"
@@ -610,30 +606,6 @@ resource "aws_iam_role_policy_attachment" "terraform_ci_write" {
   policy_arn = each.value.arn
 }
 
-resource "aws_iam_policy" "terraform_ci_write_fis" {
-  count = local.terraform_ci_fis_write_document == null ? 0 : 1
-
-  name        = "stockspoon-v1-github-actions-terraform-write-fis"
-  description = "Terraform CI FIS template and preflight document writes"
-  policy      = local.terraform_ci_fis_write_document
-
-  lifecycle {
-    precondition {
-      condition     = length(jsonencode(jsondecode(local.terraform_ci_fis_write_document))) <= 6144
-      error_message = "Managed IAM policies must fit within 6144 characters."
-    }
-  }
-
-  # The identity policy grants management of this exact policy ARN. Apply it first.
-  depends_on = [aws_iam_role_policy_attachment.terraform_ci_write["identity"]]
-}
-
-resource "aws_iam_role_policy_attachment" "terraform_ci_write_fis" {
-  count = length(aws_iam_policy.terraform_ci_write_fis)
-
-  role       = aws_iam_role.github_actions_terraform_apply.name
-  policy_arn = aws_iam_policy.terraform_ci_write_fis[count.index].arn
-}
 
 # 1단계에서는 새 정책 연결과 동시에 기존 권한을 유지한다.
 # 연결 검증 후 retain_legacy_terraform_ci_write_policy=false로 2단계 전환한다.

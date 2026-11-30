@@ -84,6 +84,30 @@ data "aws_iam_policy_document" "terraform_ci_write_edge" {
       values   = ["us-east-1"]
     }
   }
+
+  dynamic "statement" {
+    for_each = var.fis_resource_arns == null ? [] : [var.resource_arns.db_fis_preflight_document]
+    content {
+      sid    = "ManageDbFisPreflightDocumentInSeoul"
+      effect = "Allow"
+      actions = [
+        "ssm:CreateDocument",
+        "ssm:DeleteDocument",
+        "ssm:DescribeDocument",
+        "ssm:GetDocument",
+        "ssm:ListDocumentVersions",
+        "ssm:UpdateDocument",
+        "ssm:UpdateDocumentDefaultVersion",
+      ]
+      resources = [statement.value]
+
+      condition {
+        test     = "StringEquals"
+        variable = "aws:RequestedRegion"
+        values   = ["ap-northeast-2"]
+      }
+    }
+  }
 }
 
 # CloudFront WAF ACLs are managed in us-east-1. Keep writes scoped to this ACL.
