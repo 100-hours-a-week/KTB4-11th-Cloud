@@ -89,7 +89,7 @@ run "template_deployment_permissions" {
           "ssm:GetDocument", "ssm:ListDocumentVersions", "ssm:UpdateDocument",
           "ssm:UpdateDocumentDefaultVersion",
         ]) &&
-        toset(statement.Resource) == toset([var.resource_arns.db_fis_preflight_document]) &&
+        statement.Resource == var.resource_arns.db_fis_preflight_document &&
         statement.Condition.StringEquals["aws:RequestedRegion"] == "ap-northeast-2"
       ) : false
     ])
