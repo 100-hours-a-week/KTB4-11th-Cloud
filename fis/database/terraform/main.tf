@@ -69,7 +69,6 @@ locals {
   replica_instance_arn = "arn:${data.aws_partition.current.partition}:ec2:${local.region}:${local.account_id}:instance/${local.replica.instance_id}"
 
   stop_alarm_arns = [
-    data.terraform_remote_state.ecs.outputs.ecs_fault_stop_alarm_arns["backend-availability"],
     data.terraform_remote_state.ecs.outputs.ecs_fault_stop_alarm_arns["backend-errors"],
   ]
 

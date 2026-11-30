@@ -67,6 +67,26 @@ resource "aws_vpc_security_group_ingress_rule" "primary_mysql_from_private_repli
   description                  = "Allow the private GTID replica to connect to the current Primary"
 }
 
+# Repman can promote either DB host. Keep the same narrow MySQL path available
+# in the reverse direction so the former Primary can catch up after it returns.
+resource "aws_vpc_security_group_egress_rule" "db_migration_to_private_replica" {
+  security_group_id            = aws_security_group.db_migration[0].id
+  referenced_security_group_id = aws_security_group.db_private_replica.id
+  from_port                    = 3306
+  to_port                      = 3306
+  ip_protocol                  = "tcp"
+  description                  = "GTID replication when the DB migration host is the Replica"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "private_replica_mysql_from_db_migration" {
+  security_group_id            = aws_security_group.db_private_replica.id
+  referenced_security_group_id = aws_security_group.db_migration[0].id
+  from_port                    = 3306
+  to_port                      = 3306
+  ip_protocol                  = "tcp"
+  description                  = "Allow the DB migration host to connect when it is the Replica"
+}
+
 resource "aws_iam_role" "db_private_replica" {
   name               = "stockspoon-v1-db-private-replica-role"
   assume_role_policy = data.aws_iam_policy_document.app_cloudwatch_agent_assume_role.json
