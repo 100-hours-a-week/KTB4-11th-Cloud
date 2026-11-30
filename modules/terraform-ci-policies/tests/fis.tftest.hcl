@@ -86,7 +86,7 @@ run "template_deployment_permissions" {
       for statement in jsondecode(output.documents.edge).Statement :
       statement.Sid == "ManageDbFisPreflightDocumentInSeoul" ? (
         toset(statement.Action) == toset([
-          "ssm:CreateDocument", "ssm:DeleteDocument", "ssm:DescribeDocument",
+          "ssm:AddTagsToResource", "ssm:CreateDocument", "ssm:DeleteDocument", "ssm:DescribeDocument",
           "ssm:GetDocument", "ssm:ListDocumentVersions", "ssm:UpdateDocument",
           "ssm:UpdateDocumentDefaultVersion",
         ]) &&
