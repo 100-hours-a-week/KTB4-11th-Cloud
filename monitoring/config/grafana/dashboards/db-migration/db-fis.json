@@ -1038,17 +1038,49 @@
     },
     {
       "id": 25,
+      "type": "logs",
+      "title": "Backend ECS · DB FIS API 및 쓰기 커밋 로그",
+      "description": "X-Flood-Test-Run 값은 http_response_audit의 testRunId에, X-DB-Migration-Write-Id 값은 DB 쓰기 트랜잭션의 writeId에 기록된다. 시험 ID는 로그에서 testRunId= 또는 writeId=로 검색한다.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 71,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{environment=\"prod\",cluster=\"stockspoon-v2-prod-cluster\",service_name=\"backend\"} |~ \"event=http_response_audit|event=db_migration_write_transaction\" |~ \"testRunId=db-fis-|writeId=db-fis-\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true,
+        "showLabels": false
+      }
+    },
+    {
+      "id": 26,
       "type": "text",
       "title": "RTO/RPO 증거와 미연결 항목",
       "gridPos": {
         "x": 0,
-        "y": 71,
+        "y": 80,
         "w": 24,
         "h": 6
       },
       "options": {
         "mode": "markdown",
-        "content": "**RTO/RPO 목표는 조직이 정한다.** 이 화면의 승격·writer 변경 시각만으로 고객 RTO나 RPO를 산출하지 않는다.\n\n외부 SQL probe의 commit 성공 시각과 ALB→BE API probe의 정상 복구 시각은 `run_id`가 있는 별도 JSONL 원장에 남겨야 한다. 현재 probe는 연결하지 않았으며 RTO/RPO 0으로 표시하지 않는다. FIS 자체 로그는 action 시작·종료 증거다.\n\nRPO는 허용 데이터 손실의 **시간 목표**다. 장애 전 접수·내구성 확보·DB commit·응답 시각을 구분하고 복구 지점과 대사한다. 유실 건수·불명확한 commit·중복은 별도의 무결성 결과로 보고한다. 상세: 저장소 `fis/database/OBSERVABILITY.md`."
+        "content": "**서비스 RTO:** FIS의 Primary 중단 action 시작 시각부터 Backend ECS `http_response_audit`에서 해당 `testRunId`의 첫 정상 DB API 요청(HTTP 성공, 예외 없음)이 완료된 시각까지 계산한다. DB writer 승격 시각은 별도 DB 복구 지표로 기록한다. 첫 성공과 이후 지속 정상 구간은 각각 남긴다.\n\nk6 요청은 `X-Flood-Test-Run`으로 `testRunId`에 연결된다. 쓰기는 `X-DB-Migration-Write-Id`를 Backend의 `db_migration_write_transaction.writeId`와 연결하고, k6 원장에는 요청 ID·계좌명·응답 시각을 남긴다.\n\n**쓰기 손실 대사:** HTTP 201/계좌 ID, Backend의 `commit_confirmed` 트랜잭션 기록, 승격된 writer에서 `A<cleanup_tag>` 계좌가 조회되는지 대조한다. 201 미수신은 실패 확정이 아니라 결과 불명일 수 있다. 시간 RPO는 장애 action 시작 시각에서 복구 DB에 존재하는 최신 장애 전 확인 커밋 시각을 뺀 값으로 기록하고, 확인된 손실 건수는 별도 보고한다. 상세: `loadtest/fis-probe/README.md`, `fis/database/OBSERVABILITY.md`."
       }
     }
   ],
