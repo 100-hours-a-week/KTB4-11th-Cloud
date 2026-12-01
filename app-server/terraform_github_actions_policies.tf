@@ -121,6 +121,7 @@ locals {
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-stock-logo-*",
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v2-dev-*",
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v2-prod-*",
+    "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-db-fis-document-read",
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:instance-profile/stockspoon-v1-app-*",
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:instance-profile/stockspoon-v1-db-private-replica-*",
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:instance-profile/stockspoon-v1-ai-*",
@@ -133,8 +134,9 @@ locals {
     "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-write-${category}"
   ])
 
-  github_actions_terraform_read_policy_arn         = "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-read"
-  github_actions_terraform_state_access_policy_arn = "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-state-access"
+  github_actions_terraform_read_policy_arn               = "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-read"
+  github_actions_terraform_state_access_policy_arn       = "arn:${data.aws_partition.github_actions_terraform.partition}:iam::${data.aws_caller_identity.github_actions_terraform.account_id}:policy/stockspoon-v1-github-actions-terraform-state-access"
+  github_actions_terraform_db_fis_preflight_document_arn = "arn:${data.aws_partition.github_actions_terraform.partition}:ssm:ap-northeast-2:${data.aws_caller_identity.github_actions_terraform.account_id}:document/stockspoon-db-fis01-preflight"
 
   github_actions_terraform_pass_role_arns = [
     for role_arn in local.github_actions_terraform_iam_resource_arns : role_arn
@@ -453,6 +455,41 @@ data "aws_iam_policy_document" "github_actions_terraform_resource_read" {
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
     resources = ["arn:aws:ssm:ap-northeast-2::parameter/aws/service/ecs/optimized-ami/amazon-linux-2023/*"]
   }
+}
+
+data "aws_iam_policy_document" "github_actions_terraform_db_fis_document_read" {
+  statement {
+    sid    = "ReadDbFisPreflightDocumentInSeoul"
+    effect = "Allow"
+    actions = [
+      "ssm:DescribeDocument",
+      "ssm:GetDocument",
+      "ssm:ListTagsForResource",
+    ]
+    resources = [local.github_actions_terraform_db_fis_preflight_document_arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = ["ap-northeast-2"]
+    }
+  }
+}
+
+resource "aws_iam_policy" "github_actions_terraform_db_fis_document_read" {
+  name        = "stockspoon-v1-github-actions-terraform-db-fis-document-read"
+  description = "Read the DB FIS SSM preflight document during Terraform plan and apply"
+  policy      = data.aws_iam_policy_document.github_actions_terraform_db_fis_document_read.json
+}
+
+resource "aws_iam_role_policy_attachment" "github_actions_terraform_plan_db_fis_document_read" {
+  role       = aws_iam_role.github_actions_terraform_plan.name
+  policy_arn = aws_iam_policy.github_actions_terraform_db_fis_document_read.arn
+}
+
+resource "aws_iam_role_policy_attachment" "github_actions_terraform_apply_db_fis_document_read" {
+  role       = aws_iam_role.github_actions_terraform_apply.name
+  policy_arn = aws_iam_policy.github_actions_terraform_db_fis_document_read.arn
 }
 
 resource "aws_iam_policy" "github_actions_terraform_read" {
