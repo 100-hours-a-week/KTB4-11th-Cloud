@@ -243,11 +243,17 @@ data "aws_iam_policy_document" "github_actions_terraform_resource_read" {
     }
   }
 
-  # Terraform reads these scoped parameters with the same SSM actions.
+  # Terraform reads scoped parameters and the DB FIS preflight document.
   statement {
-    sid     = "ReadScopedSsmParameters"
-    effect  = "Allow"
-    actions = ["ssm:GetParameter", "ssm:GetParameters", "ssm:ListTagsForResource"]
+    sid    = "ReadScopedSsmParameters"
+    effect = "Allow"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+      "ssm:ListTagsForResource",
+      "ssm:DescribeDocument",
+      "ssm:GetDocument",
+    ]
     resources = concat(
       [
         local.backend_rollback_parameter_arn,
@@ -271,6 +277,7 @@ data "aws_iam_policy_document" "github_actions_terraform_resource_read" {
         for environment in ["dev", "prod"] :
         "arn:${data.aws_partition.github_actions_terraform.partition}:ssm:ap-northeast-2:${data.aws_caller_identity.github_actions_terraform.account_id}:parameter/stockspoon/ai/${environment}/*"
       ],
+      [local.github_actions_terraform_db_fis_preflight_document_arn],
     )
   }
 
@@ -455,41 +462,6 @@ data "aws_iam_policy_document" "github_actions_terraform_resource_read" {
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
     resources = ["arn:aws:ssm:ap-northeast-2::parameter/aws/service/ecs/optimized-ami/amazon-linux-2023/*"]
   }
-}
-
-data "aws_iam_policy_document" "github_actions_terraform_db_fis_document_read" {
-  statement {
-    sid    = "ReadDbFisPreflightDocumentInSeoul"
-    effect = "Allow"
-    actions = [
-      "ssm:DescribeDocument",
-      "ssm:GetDocument",
-      "ssm:ListTagsForResource",
-    ]
-    resources = [local.github_actions_terraform_db_fis_preflight_document_arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:RequestedRegion"
-      values   = ["ap-northeast-2"]
-    }
-  }
-}
-
-resource "aws_iam_policy" "github_actions_terraform_db_fis_document_read" {
-  name        = "stockspoon-v1-github-actions-terraform-db-fis-document-read"
-  description = "Read the DB FIS SSM preflight document during Terraform plan and apply"
-  policy      = data.aws_iam_policy_document.github_actions_terraform_db_fis_document_read.json
-}
-
-resource "aws_iam_role_policy_attachment" "github_actions_terraform_plan_db_fis_document_read" {
-  role       = aws_iam_role.github_actions_terraform_plan.name
-  policy_arn = aws_iam_policy.github_actions_terraform_db_fis_document_read.arn
-}
-
-resource "aws_iam_role_policy_attachment" "github_actions_terraform_apply_db_fis_document_read" {
-  role       = aws_iam_role.github_actions_terraform_apply.name
-  policy_arn = aws_iam_policy.github_actions_terraform_db_fis_document_read.arn
 }
 
 resource "aws_iam_policy" "github_actions_terraform_read" {
