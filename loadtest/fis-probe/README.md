@@ -33,8 +33,8 @@
 예시는 다음 실행에 쓸 새 ID를 보여준다. 실행할 때마다 둘 다 바꾼다. 20분과 1 RPS(쓰기 60%·읽기 40%)는 스크립트에 고정되어 있다.
 
 ```bash
-RUN_ID=db-fis-20261202-01
-CLEANUP_TAG=120201
+RUN_ID=db-fis-20261201-02
+CLEANUP_TAG=120102
 RESULT_DIR=/home/ubuntu/loadtest-results
 
 sudo -u ubuntu env \
