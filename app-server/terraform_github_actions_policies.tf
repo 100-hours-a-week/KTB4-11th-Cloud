@@ -252,6 +252,7 @@ data "aws_iam_policy_document" "github_actions_terraform_resource_read" {
       "ssm:GetParameters",
       "ssm:ListTagsForResource",
       "ssm:DescribeDocument",
+      "ssm:DescribeDocumentPermission",
       "ssm:GetDocument",
     ]
     resources = concat(
