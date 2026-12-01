@@ -110,6 +110,17 @@ resource "aws_iam_role_policy" "fis" {
         Resource = local.primary_instance_arn
       },
       {
+        Sid      = "DescribeInstancesForTimedRestart"
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeInstances"]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "aws:RequestedRegion" = local.region
+          }
+        }
+      },
+      {
         Sid      = "CreateEbsRestartGrantForThePrimaryRootVolume"
         Effect   = "Allow"
         Action   = ["kms:CreateGrant"]
