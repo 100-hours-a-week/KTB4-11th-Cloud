@@ -53,7 +53,12 @@ locals {
     failover-readonly-state = true
     failover-restart-unsafe = false
     check-replication-state = true
-    autorejoin = true
+    # Account DDL is managed per node: replica bootstrap intentionally excludes
+    # mysql.user and recreates only the app and service accounts it needs.
+    # Do not report node-local operator/legacy accounts as failover errors.
+    check-grants = false
+    # The former Primary must be inspected and rejoined by an operator.
+    autorejoin = false
 
     proxysql = true
     proxysql-servers = "${local.repman_proxy_dns_name}"

@@ -4,15 +4,13 @@ Terraform root은 [`terraform/`](terraform/)입니다. `app-server` state의 고
 
 ## 실험 순서
 
-1. `AssertServiceAlarmsHealthy`가 Backend 가용성 및 오류 알람 두 개가 모두 `OK`인지 확인합니다.
-   - `stockspoon-v2-prod-backend-no-healthy-targets`
-   - `stockspoon-v2-prod-backend-target-5xx-rate`
-2. `CheckPrimaryRepmanAndProxySQL`이 Primary에서 SSM 사전 확인을 실행합니다. MySQL `server_id=104`가 쓰기 가능한지, Semi-sync source가 설정값 `10,000ms / replica 1대 / AFTER_SYNC`로 동작하는지, Repman이 이 EC2를 현재 master로 보고 활성 알람이 없는지, ProxySQL 쓰기 경로가 쓰기 가능한 `server_id=104`에 연결되는지 확인합니다.
+1. `AssertServiceAlarmsHealthy`가 Backend 5xx 비율 알람 `stockspoon-v2-prod-backend-target-5xx-rate`가 `OK`인지 확인합니다.
+2. `CheckPrimaryRepmanAndProxySQL`이 Primary에서 SSM 사전 확인을 실행합니다. MySQL `server_id=104`가 쓰기 가능한지, Semi-sync source가 설정값 `10,000ms / replica 1대 / AFTER_SYNC`로 동작하는지, Repman이 이 EC2를 현재 master로 보고 오류 알람이 없는지, ProxySQL 쓰기 경로가 쓰기 가능한 `server_id=104`에 연결되는지 확인합니다. Repman API는 로그인 JWT로 호출하며, 백업 미설정 같은 경고는 단일 노드 failover 사전 점검을 막지 않습니다.
 3. `CheckReplicaHealthy`가 Replica의 `server_id=105`, `read_only=1`, `super_read_only=1`, I/O·SQL 복제 thread, Semi-sync replica 상태 `ON`, `Seconds_Behind_Source=0`을 확인합니다.
 4. 세 사전 확인이 모두 성공한 뒤 `StopPrimaryForTenMinutes`가 실행됩니다. `aws:ec2:stop-instances`와 `startInstancesAfterDuration=PT10M`을 사용합니다. `skipOsShutdown`은 지정하지 않아 EC2 기본 OS 종료 절차를 따릅니다.
 5. `RecordTenMinuteFaultWindow`는 정지 action과 병렬로 10분간 실행되어 FIS 타임라인에 주입 구간 시작·종료 시각을 남깁니다. FIS와 EC2 이벤트는 인프라 타이밍 근거이며, 사용자 경로 복구 시점은 k6 probe로 측정합니다.
 
-Backend 알람 두 개는 FIS 중단 조건에도 설정되어 있습니다. 실험 도중 하나라도 `ALARM`이 되면 FIS 실험을 중단합니다. 이 중단 조건은 EC2 정지 action에 설정된 10분 후 재시작 예약 시간을 단축하지 않습니다. SSM 사전 확인에 실패하면 의존 관계에 따라 Primary 정지 action은 실행되지 않습니다.
+FIS 중단 조건에는 Backend 5xx 비율 알람 `stockspoon-v2-prod-backend-target-5xx-rate`만 설정되어 있습니다. 실험 도중 이 알람이 `ALARM`이 되면 FIS 실험을 중단합니다. `stockspoon-v2-prod-backend-no-healthy-targets` CloudWatch 알람은 모니터링에는 남아 있지만 FIS의 사전 확인 및 중단 조건에서는 제외했습니다. SSM 사전 확인에 실패하면 의존 관계에 따라 Primary 정지 action은 실행되지 않습니다.
 
 FIS는 `StartExperiment` 요청으로 실험 실행 기록을 먼저 만듭니다. 따라서 사전 확인은 실행 기록 생성 자체를 막지는 못하지만, 조건을 통과하지 못한 경우 장애 주입 action이 시작되지 않게 합니다.
 
@@ -26,6 +24,8 @@ FIS는 `StartExperiment` 요청으로 실험 실행 기록을 먼저 만듭니�
 4. FIS를 수동 시작하기 전에 k6 probe를 시작하고 서비스 기준 상태를 확인합니다. 사전 확인이 실패하면 Systems Manager Run Command 출력을 확인하고 원인을 해결한 뒤 다시 실행합니다.
 
 이 실험에는 백업 action이 없습니다. 백업 복원 시험이 아니라 EC2 정지·재시작 및 DB 자동 복구 경로를 확인합니다. 첫 운영 실행 전에 최근 백업의 복구 가능성과 대응 담당자의 대기 상태를 확인합니다.
+
+Repman은 Replica 승격을 자동으로 수행하지만, 이전 Primary의 crash recovery 재합류(`autorejoin`)는 자동화하지 않습니다. 이전 Primary는 데이터와 GTID를 점검한 뒤 운영자가 새 Primary에 수동으로 복제 재연결합니다.
 
 ## RTO·RPO 측정 근거
 

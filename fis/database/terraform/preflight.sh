@@ -51,7 +51,6 @@ if [[ "$ROLE" == "primary" ]]; then
 
   export ROLE EXPECTED_SERVER_ID MYSQL_CONTAINER PRIMARY_PRIVATE_IP REPMAN_API_URL PROXYSQL_HOST AWS_REGION
   python3 - <<'PY'
-import base64
 import datetime
 import hashlib
 import hmac
@@ -143,29 +142,60 @@ def get_secure_parameter(name):
     return response["Parameter"]["Value"]
 
 
-def repman_get(path, api_password):
-    raw_auth = ("admin:" + api_password).encode()
-    headers = {"Authorization": "Basic " + base64.b64encode(raw_auth).decode()}
+def repman_login(api_password):
+    context = ssl._create_unverified_context()
+    url = os.environ["REPMAN_API_URL"] + "/api/login"
+    body = json.dumps({"username": "admin", "password": api_password}).encode()
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    login = json.loads(get_url(
+        url, method="POST", headers=headers, data=body, timeout=8, context=context
+    ))
+    token = login.get("token")
+    if not isinstance(token, str) or not token:
+        raise SystemExit("Repman login did not return a token")
+    return token
+
+
+def repman_get(path, api_token):
+    headers = {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + api_token,
+    }
     context = ssl._create_unverified_context()
     url = os.environ["REPMAN_API_URL"] + "/api/" + path.lstrip("/")
     return json.loads(get_url(url, headers=headers, timeout=8, context=context))
 
 
 api_password = get_secure_parameter("/stockspoon/v2/prod/repman/API_PASSWORD")
-api_status = repman_get("status", api_password)
+api_status = json.loads(get_url(
+    os.environ["REPMAN_API_URL"] + "/api/status",
+    timeout=8,
+    context=ssl._create_unverified_context(),
+))
 if api_status.get("alive") != "running":
     raise SystemExit("Repman API is not running")
 
-master = repman_get("clusters/stockspoon/topology/master", api_password)
+api_token = repman_login(api_password)
+master = repman_get("clusters/stockspoon/topology/master", api_token)
 master_ip = master.get("ip") or master.get("host")
 if isinstance(master_ip, str) and ":" in master_ip:
     master_ip = master_ip.rsplit(":", 1)[0]
 if master_ip != os.environ["PRIMARY_PRIVATE_IP"]:
     raise SystemExit("Repman does not identify the fixed Primary EC2 as the current master")
 
-alerts = repman_get("clusters/stockspoon/topology/alerts", api_password)
-if not isinstance(alerts, list) or alerts:
-    raise SystemExit("Repman has active alerts or an unexpected alerts response")
+alerts = repman_get("clusters/stockspoon/topology/alerts", api_token)
+if not isinstance(alerts, dict) or not isinstance(alerts.get("errors"), list):
+    raise SystemExit("Repman returned an unexpected alerts response")
+errors = alerts["errors"]
+if errors:
+    error_ids = [
+        str(item.get("number", "unknown")) if isinstance(item, dict) else "unknown"
+        for item in errors
+    ]
+    raise SystemExit("Repman has active errors: " + ", ".join(error_ids))
 
 app_user = get_secure_parameter("/stockspoon/v2/prod/backend/MYSQL_USER")
 app_password = get_secure_parameter("/stockspoon/v2/prod/backend/MYSQL_PASSWORD")
