@@ -59,6 +59,9 @@ locals {
     check-grants = false
     # The former Primary must be inspected and rejoined by an operator.
     autorejoin = false
+    # Align the replica heartbeat with Repman's 3s failover detection window.
+    force-slave-heartbeat = true
+    force-slave-heartbeat-time = 3
 
     proxysql = true
     proxysql-servers = "${local.repman_proxy_dns_name}"
